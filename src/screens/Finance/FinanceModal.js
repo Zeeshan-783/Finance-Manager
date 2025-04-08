@@ -14,9 +14,13 @@ const FinanceModal = ({
   date,
   category,
   categories,
+  bankName,
+  bankCode,
   onChangeAmount,
   onChangeDate,
   onChangeCategory,
+  onChangeBankName,
+  onChangeBankCode,
   onSave,
   onCancel,
   datePickerVisible,
@@ -43,6 +47,27 @@ const FinanceModal = ({
               onChangeText={onChangeAmount}
               keyboardType="number-pad"
               left={<TextInput.Icon icon="cash" size={WP(10)} color={colors.background} />}
+            />
+
+            <TextInputView
+              label="Bank Name"
+              placeholder="Enter bank name"
+              heading="Bank Name:"
+              headingStyle={[gutters.paddingLeft_4, gutters.margin_1]}
+              value={bankName}
+              onChangeText={onChangeBankName}
+              left={<TextInput.Icon icon="bank" size={WP(7)} color={colors.background} />}
+            />
+
+            <TextInputView
+              label="Bank Code"
+              placeholder="Enter bank code"
+              heading="Bank Code:"
+              headingStyle={[gutters.paddingLeft_4, gutters.margin_1]}
+              value={bankCode}
+              onChangeText={onChangeBankCode}
+              // keyboardType="number-pad"
+              left={<TextInput.Icon icon="credit-card" size={WP(7)} color={colors.background} />}
             />
 
             <TextInputView

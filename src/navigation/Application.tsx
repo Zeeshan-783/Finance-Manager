@@ -7,7 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme';
 import { Paths } from '@/navigation/paths';
 
-import { AddTransactionAccount, Transactions } from '@/screens';
+import { AddTransactionAccount, Transactions ,TransactionForm } from '@/screens';
 import { requestPermissions } from '@/utils/helpers/permission';
 import { useEffect } from 'react';
 import BottomTab from './BottomTab/BottomTab';
@@ -32,6 +32,7 @@ function ApplicationNavigator() {
           <Stack.Screen component={BottomTab} name={Paths.Transactions} />
           <Stack.Screen component={AddTransactionAccount} name={Paths.AddTransactionAccount} />
           <Stack.Screen component={Finance} name={Paths.FinanceScreen} />
+          <Stack.Screen component={TransactionForm} name={Paths.TransactionForm} />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>

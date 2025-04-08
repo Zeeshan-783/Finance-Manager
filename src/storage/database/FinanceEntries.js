@@ -2,7 +2,6 @@ import SQLite from 'react-native-sqlite-storage';
 
 const db = SQLite.openDatabase('Transactions.db');
 
-
 export const createFinanceTable = () => {
     db.transaction(tx => {
         tx.executeSql(
@@ -11,35 +10,48 @@ export const createFinanceTable = () => {
                     type TEXT,
                     amount TEXT,
                     date TEXT,
-                    category TEXT
+                    category TEXT,
+                    bankName TEXT,
+                    bankCode TEXT
                 );`
         );
     });
 }
 
-export const saveEntry = (entryType, amount,  date, category) => {
-    db.transaction(tx => {
+export const saveEntry = (entryType, amount, date, category, bankName, bankCode) => {
+    return new Promise((resolve, reject) => {
+      db.transaction(tx => {
         tx.executeSql(
-            'INSERT INTO FinanceEntries (type, amount,  date, category) VALUES (?, ?, ?, ?)',
-            [entryType, amount,  date, category || 'Other'],
-            (_, result) => {
-                console.log('Entry saved:', { entryType, amount,  date, category });
-            },
-            error => {
-                console.error('Error saving entry:', error);
-            }
+          'INSERT INTO FinanceEntries (type, amount, date, category, bankName, bankCode) VALUES (?, ?, ?, ?, ?, ?)',
+          [
+            entryType,
+            amount,
+            date.toISOString(),
+            category,
+            bankName,
+            bankCode
+          ],
+          (_, result) => {
+            console.log('Entry saved successfully'+ result);
+            resolve(result);
+          },
+          (_, error) => {
+            console.error('Error saving entry:', error);
+            reject(error);
+          }
         );
+      });
     });
-};
+  };
 
-export const updateEntry = (id, entryType, amount,  date, category) => {
+export const updateEntry = (id, entryType, amount, date, category, bankName, bankCode) => {
     return new Promise((resolve, reject) => {
         db.transaction(tx => {
             tx.executeSql(
-                'UPDATE FinanceEntries SET type = ?, amount = ?,  date = ?, category = ? WHERE id = ?',
-                [entryType, amount,  date, category || 'Other', id],
+                'UPDATE FinanceEntries SET type = ?, amount = ?, date = ?, category = ?, bankName = ?, bankCode = ? WHERE id = ?',
+                [entryType, amount, date, category || 'Other', bankName || '', bankCode || '', id],
                 (_, result) => {
-                    console.log('Entry updated:', { id, entryType, amount,  date, category });
+                    console.log('Entry updated:', { id, entryType, amount, date, category, bankName, bankCode });
                     resolve(result);
                 },
                 error => {
@@ -86,5 +98,3 @@ export const fetchEntries = () => {
         });
     });
 };
-
-

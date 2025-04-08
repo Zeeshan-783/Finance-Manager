@@ -19,6 +19,8 @@ const Finance = () => {
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(new Date());
   const [category, setCategory] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [bankCode, setBankCode] = useState('');
   const [datePickerVisible, setDatePickerVisible] = useState(false);
 
   // Predefined categories (same as in BudgetScreen)
@@ -33,7 +35,16 @@ const Finance = () => {
       alert('Please fill in all required fields (Amount and Category)');
       return;
     }
-    saveEntries(entryType, amount, date, category);
+    
+    saveEntries(entryType, amount, date, category, bankName, bankCode);
+    
+    // Reset form fields
+    setAmount('');
+    setDate(new Date());
+    setCategory('');
+    setBankName('');
+    setBankCode('');
+    
     setModalVisible(false);
     navigation.goBack();
   };
@@ -62,12 +73,24 @@ const Finance = () => {
           amount={amount}
           date={date}
           category={category}
+          bankName={bankName}
+          bankCode={bankCode}
           categories={categories}
           onChangeAmount={setAmount}
           onChangeDate={setDate}
           onChangeCategory={setCategory}
+          onChangeBankName={setBankName}
+          onChangeBankCode={setBankCode}
           onSave={handleSave}
-          onCancel={() => setModalVisible(false)}
+          onCancel={() => {
+            setModalVisible(false);
+            // Reset form fields if canceled
+            setAmount('');
+            setDate(new Date());
+            setCategory('');
+            setBankName('');
+            setBankCode('');
+          }}
           datePickerVisible={datePickerVisible}
           onOpenDatePicker={() => setDatePickerVisible(true)}
           onCloseDatePicker={() => setDatePickerVisible(false)}

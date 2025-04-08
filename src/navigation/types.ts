@@ -6,6 +6,7 @@ export type RootStackParamList = {
   [Paths.AddTransactionAccount]: undefined;
   [Paths.FinanceScreen]:undefined;
   [Paths.BudgetScreen]:undefined;
+  [Paths.TransactionForm] :undefined;
 };
 
 export type RootScreenProps<
