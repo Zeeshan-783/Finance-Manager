@@ -9,7 +9,7 @@ import { Icon } from 'react-native-paper';
 import { WP } from '@/utils';
 import BalanceHeader from './BalanceHeader';
 import TransactionList from '@/components/Transactions/TransactionList';
-import CodeSelector from '@/components/Transactions/CodeSelector';
+import BankSelector from '@/components/Transactions/BankSelector';  // Import BankSelector
 import { useAccounts } from '@/hooks/accounts/AccountsContext';
 import EntryTypePopup from '@/components/atoms/EntryTypePopup/EntryTypePopup';
 
@@ -18,20 +18,21 @@ const Transactions = () => {
     const { backgrounds, layout, gutters, borders, components, colors, fonts } = useTheme();
     const navigation = useNavigation();
     const isFocused = useIsFocused();
-    const [selectedCode, setSelectedCode] = useState(null);
+    const [selectedBankName, setSelectedBankName] = useState(null);  // Track selected bank name
     const [netBalance, setNetBalance] = useState(0);
     const [totalIncome, setTotalIncome] = useState(0);
     const [totalExpense, setTotalExpense] = useState(0);
-    const [availableCodes, setAvailableCodes] = useState([]);
+    const [availableBankNames, setAvailableBankNames] = useState([]);  // Track available bank names
     const [refreshKey, setRefreshKey] = useState(0);
 
-   
+    // Update the refresh key when the screen is focused
     useEffect(() => {
         if (isFocused) {
             setRefreshKey(prev => prev + 1);
         }
     }, [isFocused, addedAccounts]);
 
+    // Handle balance update when filtered transactions change
     const handleBalanceUpdate = (income, expense, balance) => {
         setTotalIncome(income);
         setTotalExpense(expense);
@@ -53,11 +54,11 @@ const Transactions = () => {
                     <Icon source={"chevron-right"} size={WP(8)} color={colors.primary} />
                 </TouchableOpacity>
 
-                <CodeSelector 
-                    key={`code-selector-${refreshKey}`}
-                    selectedCode={selectedCode} 
-                    onSelectCode={setSelectedCode}
-                    availableCodes={availableCodes}
+                {/* BankSelector for selecting the bank */}
+                <BankSelector 
+                    selectedBankName={selectedBankName} 
+                    onSelectBankName={setSelectedBankName} 
+                    availableBankNames={availableBankNames} 
                 />
 
                 <BalanceHeader 
@@ -66,14 +67,15 @@ const Transactions = () => {
                     expense={totalExpense} 
                 />
 
+                {/* TransactionList filtered by selectedBankName */}
                 <TransactionList 
-                    key={`transaction-list-${refreshKey}`}
-                    selectedCode={selectedCode} 
+                    selectedBankName={selectedBankName}  // Pass selectedBankName to filter transactions
                     onBalanceUpdate={handleBalanceUpdate}
-                    onCodesUpdate={setAvailableCodes}
+                    onBankNamesUpdate={setAvailableBankNames}
                     refreshTrigger={refreshKey}
                 />
-                  <EntryTypePopup />
+                
+                <EntryTypePopup />
             </View>
         </SafeScreen>
     );

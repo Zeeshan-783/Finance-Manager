@@ -16,7 +16,7 @@ const FinanceModal = ({
   categories,
   bankName,
   bankCode,
-  onChangeAmount,
+  onChangeAmount, 
   onChangeDate,
   onChangeCategory,
   onChangeBankName,

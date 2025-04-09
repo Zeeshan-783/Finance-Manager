@@ -1,39 +1,36 @@
 import React, { useEffect, useState } from 'react';
-import { View, ScrollView, Text, TouchableOpacity } from 'react-native';
+import { View, ScrollView, Text, TouchableOpacity, Alert } from 'react-native';
 import { NativeModules } from 'react-native';
 import { useTheme } from '@/theme';
 import AwesomeIcon from 'react-native-vector-icons/FontAwesome';
-import { Paths } from '@/navigation/paths';
-import { useNavigation } from '@react-navigation/native';
-import { HP, WP } from '@/utils';
 import { useAccounts } from '@/hooks/accounts/AccountsContext';
-// import { fetchEntries } from '@/storage/database/FinanceRepository'; 
-import { fetchEntries , deleteEntry } from '@/storage/database/FinanceEntries';
-import { Alert } from 'react-native';
+import { fetchEntries, deleteEntry } from '@/storage/database/FinanceEntries';
 
 const { SmsReader } = NativeModules;
 
-const TransactionList = ({ selectedCode, onBalanceUpdate, onCodesUpdate, refreshTrigger }) => {
-    const { components, layout, fonts, colors, gutters, borders, backgrounds } = useTheme();
-    const navigation = useNavigation();
+const TransactionList = ({ selectedBankName, onBalanceUpdate, onBankNamesUpdate, refreshTrigger }) => {
+    const { components, layout, fonts, colors, gutters, borders } = useTheme();
     const { addedAccounts } = useAccounts();
     const [messages, setMessages] = useState([]);
     const [dbTransactions, setDbTransactions] = useState([]);
     const [filteredTransactions, setFilteredTransactions] = useState([]);
-    const [availableCodes, setAvailableCodes] = useState([]);
+    const [availableBankNames, setAvailableBankNames] = useState([]);
 
+    // Fetch data when component mounts or refreshTrigger changes
     useEffect(() => {
         fetchDbTransactions();
         readSmsInbox();
     }, [refreshTrigger]);
 
+    // Filter transactions when selected bank, messages or db transactions change
     useEffect(() => {
         if (messages.length > 0 || dbTransactions.length > 0) {
             filterTransactions();
-            extractTransactionCodes();
+            extractBankNames();
         }
-    }, [selectedCode, messages, dbTransactions]);
+    }, [selectedBankName, messages, dbTransactions]);
 
+    // Update balance when filtered transactions change
     useEffect(() => {
         const { totalIncome, totalExpense, netBalance } = calculateNetBalance(filteredTransactions);
         onBalanceUpdate(totalIncome, totalExpense, netBalance);
@@ -41,25 +38,25 @@ const TransactionList = ({ selectedCode, onBalanceUpdate, onCodesUpdate, refresh
 
     const fetchDbTransactions = async () => {
         try {
-            const transactions = await fetchEntries(); // Use fetchEntries instead of getTransactions
+            const transactions = await fetchEntries();
             setDbTransactions(transactions || []);
         } catch (error) {
             console.error('Error fetching DB transactions:', error);
             setDbTransactions([]);
         }
     };
+
     const handleDeleteTransaction = async (id) => {
         try {
             await deleteEntry(id);
-            // Refresh transactions after deletion
             await fetchDbTransactions();
-            // Re-filter to update the UI
-            filterByCode(selectedCode || availableCodes[0]);
+            filterByBankName(selectedBankName || availableBankNames[0]);
         } catch (error) {
             console.error('Error deleting transaction:', error);
             Alert.alert('Error', 'Failed to delete transaction');
         }
     };
+
     const readSmsInbox = async () => {
         try {
             const allMessages = await SmsReader.readInbox();
@@ -70,72 +67,81 @@ const TransactionList = ({ selectedCode, onBalanceUpdate, onCodesUpdate, refresh
         }
     };
 
-    const extractTransactionCodes = () => {
-        const bankPatterns = addedAccounts.flatMap(acc => 
-            Array.isArray(acc.parsingRule) ? acc.parsingRule : []
-        );
+    const extractBankNames = () => {
+        // Get unique bank names from database transactions
+        const dbBankNames = [...new Set(dbTransactions.map(txn => txn.bankName).filter(Boolean))];
+        
+        // Get unique bank names from SMS messages that match account patterns
+        const smsBankNames = [...new Set(
+            messages
+                .map(msg => {
+                    const matchingAccount = addedAccounts.find(acc => 
+                        acc.parsingRule?.some(rule => {
+                            try {
+                                const regex = convertParsingRuleToRegex(rule);
+                                return regex.test(msg.body);
+                            } catch {
+                                return false;
+                            }
+                        })
+                    );
+                    return matchingAccount?.bankName;
+                })
+                .filter(Boolean)
+        )];
 
-        const validSms = messages.filter(msg => 
-            bankPatterns.some(pattern => {
-                try {
-                    const regex = convertParsingRuleToRegex(pattern);
-                    return regex.test(msg.body);
-                } catch {
-                    return false;
-                }
-            })
-        );
+        const allBankNames = [...new Set([...smsBankNames, ...dbBankNames])];
+        setAvailableBankNames(allBankNames);
+        onBankNamesUpdate(allBankNames);
 
-        const smsCodes = [...new Set(validSms.map(msg => msg.address))].filter(Boolean);
-        const dbCodes = [...new Set(dbTransactions.map(txn => txn.bankCode))].filter(Boolean); // Changed from addressCode to bankCode
-        const allCodes = [...new Set([...smsCodes, ...dbCodes])];
-
-        setAvailableCodes(allCodes);
-        onCodesUpdate(allCodes);
-
-        if (!selectedCode && allCodes.length > 0) {
-            filterByCode(allCodes[0]);
+        // Auto-select first bank if none selected
+        if (!selectedBankName && allBankNames.length > 0) {
+            filterByBankName(allBankNames[0]);
         }
     };
 
     const filterTransactions = () => {
-        if (selectedCode) {
-            filterByCode(selectedCode);
-        } else if (availableCodes.length > 0) {
-            filterByCode(availableCodes[0]);
+        if (selectedBankName) {
+            filterByBankName(selectedBankName);
+        } else if (availableBankNames.length > 0) {
+            filterByBankName(availableBankNames[0]);
         } else {
             setFilteredTransactions([]);
         }
     };
 
-    const filterByCode = (code) => {
-        if (!code) {
+    const filterByBankName = (bankName) => {
+        if (!bankName) {
             setFilteredTransactions([]);
             return;
         }
-    
-        // Normalize code for comparison (remove any non-numeric characters)
-        const normalizedCode = code.replace(/\D/g, '');
-    
+
+        // Filter SMS transactions for the selected bank
         const filteredSms = messages
             .filter(msg => {
-                // Normalize the message address for comparison
-                const msgCode = msg.address?.replace(/\D/g, '');
-                return msgCode === normalizedCode;
+                const matchingAccount = addedAccounts.find(acc => 
+                    acc.bankName === bankName && 
+                    acc.parsingRule?.some(pattern => {
+                        try {
+                            const regex = convertParsingRuleToRegex(pattern);
+                            return regex.test(msg.body);
+                        } catch {
+                            return false;
+                        }
+                    })
+                );
+                return !!matchingAccount;
             })
             .map(sms => ({
                 ...sms,
                 id: null,
                 source: 'sms',
-                code: sms.address,
+                bankName: bankName,
                 date: new Date(parseInt(sms.date))
             }));
-    
-        const filteredDb = dbTransactions.filter(txn => {
-            const txnCode = txn.bankCode?.replace(/\D/g, '');
-            return txnCode === normalizedCode;
-        });
-    
+
+        // Filter DB transactions for the selected bank
+        const filteredDb = dbTransactions.filter(txn => txn.bankName === bankName);
         const combined = [...filteredSms, ...filteredDb];
         setFilteredTransactions(combined);
     };
@@ -170,19 +176,18 @@ const TransactionList = ({ selectedCode, onBalanceUpdate, onCodesUpdate, refresh
     };
 
     const extractTransactionDetails = (txn) => {
-        // First check if it's a database transaction with our new structure
+        // For database transactions
         if (txn.type && txn.amount) {
             return {
                 amount: txn.amount,
-                type: txn.type.toLowerCase() === 'income' ? 'debit' : 'credit', // Adjust based on your type values
+                type: txn.type.toLowerCase() === 'income' ? 'debit' : 'credit',
                 dateOnly: formatDateFromTimestamp(txn.date),
                 timeOnly: formatTimeFromTimestamp(txn.date),
-                bankName: txn.bankName,
-                bankCode: txn.bankCode
+                bankName: txn.bankName
             };
         }
 
-        // Otherwise, try to parse from SMS
+        // For SMS transactions
         const bank = addedAccounts.find(acc => 
             acc.parsingRule?.some(rule => {
                 try {
@@ -215,7 +220,8 @@ const TransactionList = ({ selectedCode, onBalanceUpdate, onCodesUpdate, refresh
                         amount,
                         type: (type === 'received' || type === 'debitted') ? 'debit' : 'credit',
                         dateOnly: formatDateFromTimestamp(txn.date),
-                        timeOnly: formatTimeFromTimestamp(txn.date)
+                        timeOnly: formatTimeFromTimestamp(txn.date),
+                        bankName: bank.bankName
                     };
                 }
             } catch (error) {
@@ -268,7 +274,7 @@ const TransactionList = ({ selectedCode, onBalanceUpdate, onCodesUpdate, refresh
             const [dayB, monthB, yearB] = b.split('-');
             return new Date(`${yearB}-${monthB}-${dayB}`) - new Date(`${yearA}-${monthA}-${dayA}`);
         });
-    
+
         return sortedDates.map((date) => {
             const transactions = groupedData[date];
             const hasDbTransaction = transactions.some(txn => txn.id !== undefined && txn.id !== null);
@@ -280,39 +286,39 @@ const TransactionList = ({ selectedCode, onBalanceUpdate, onCodesUpdate, refresh
                             {date}
                         </Text>
                         {hasDbTransaction && (
-                        <TouchableOpacity 
-                            onPress={() => {
-                                const dbTxn = transactions.find(txn => txn.id);
-                                if (dbTxn) {
-                                    Alert.alert(
-                                        "Delete Transaction",
-                                        "Are you sure you want to delete this transaction?",
-                                        [
-                                            {
-                                                text: "Cancel",
-                                                style: "cancel"
-                                            },
-                                            { 
-                                                text: "Delete", 
-                                                onPress: () => handleDeleteTransaction(dbTxn.id),
-                                                style: "destructive"
-                                            }
-                                        ]
-                                    );
-                                }
-                            }}
-                        >
-                            <AwesomeIcon name="trash" size={WP(6)} color={colors.error} />
-                        </TouchableOpacity>
-                    )}
+                            <TouchableOpacity 
+                                onPress={() => {
+                                    const dbTxn = transactions.find(txn => txn.id);
+                                    if (dbTxn) {
+                                        Alert.alert(
+                                            "Delete Transaction",
+                                            "Are you sure you want to delete this transaction?",
+                                            [
+                                                {
+                                                    text: "Cancel",
+                                                    style: "cancel"
+                                                },
+                                                { 
+                                                    text: "Delete", 
+                                                    onPress: () => handleDeleteTransaction(dbTxn.id),
+                                                    style: "destructive"
+                                                }
+                                            ]
+                                        );
+                                    }
+                                }}
+                            >
+                                <AwesomeIcon name="trash" size={20} color={colors.error} />
+                            </TouchableOpacity>
+                        )}
                     </View>
-    
+
                     <View style={[components.rowContainer]}>
                         <Text style={[layout.flex_1, fonts.bold]}>Income</Text>
                         <Text style={[layout.flex_1, fonts.bold, fonts.alignCenter]}>Time</Text>
                         <Text style={[layout.flex_1, fonts.bold, fonts.alignRight]}>Expense</Text>
                     </View>
-    
+
                     {transactions.map((txn, index) => {
                         const { amount, type, timeOnly, bankName } = extractTransactionDetails(txn);
                         return (
