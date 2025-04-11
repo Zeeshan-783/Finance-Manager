@@ -25,6 +25,8 @@ const Transactions = () => {
     const [availableBankNames, setAvailableBankNames] = useState([]);  // Track available bank names
     const [refreshKey, setRefreshKey] = useState(0);
 
+    const [combinedTransactions, setCombinedTransactions] = useState([])
+
     // Update the refresh key when the screen is focused
     useEffect(() => {
         if (isFocused) {
@@ -38,6 +40,10 @@ const Transactions = () => {
         setTotalExpense(expense);
         setNetBalance(balance);
     };
+
+    const handleCombinedTransactions = (transactions) => {
+        setCombinedTransactions(transactions)
+    }
 
     return (
         <SafeScreen>
@@ -65,6 +71,9 @@ const Transactions = () => {
                     total={netBalance} 
                     income={totalIncome} 
                     expense={totalExpense} 
+                    combinedTransactions={combinedTransactions}
+                    availableBankNames={availableBankNames}
+
                 />
 
                 {/* TransactionList filtered by selectedBankName */}
@@ -72,6 +81,7 @@ const Transactions = () => {
                     selectedBankName={selectedBankName}  // Pass selectedBankName to filter transactions
                     onBalanceUpdate={handleBalanceUpdate}
                     onBankNamesUpdate={setAvailableBankNames}
+                    onCombinedTransactions={handleCombinedTransactions}
                     refreshTrigger={refreshKey}
                 />
                 

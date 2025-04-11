@@ -8,13 +8,59 @@ import { fetchEntries, deleteEntry } from '@/storage/database/FinanceEntries';
 
 const { SmsReader } = NativeModules;
 
-const TransactionList = ({ selectedBankName, onBalanceUpdate, onBankNamesUpdate, refreshTrigger }) => {
+const TransactionList = ({ selectedBankName, onBalanceUpdate, onBankNamesUpdate, refreshTrigger ,   onCombinedTransactions, }) => {
     const { components, layout, fonts, colors, gutters, borders } = useTheme();
     const { addedAccounts } = useAccounts();
     const [messages, setMessages] = useState([]);
     const [dbTransactions, setDbTransactions] = useState([]);
     const [filteredTransactions, setFilteredTransactions] = useState([]);
     const [availableBankNames, setAvailableBankNames] = useState([]);
+
+
+
+
+    useEffect(() => {
+        if (messages.length > 0 || dbTransactions.length > 0) {
+            gatherAllTransactionsForAddedAccounts();
+        }
+    }, [messages, dbTransactions]);
+
+    const gatherAllTransactionsForAddedAccounts = () => {
+        const smsTransactions = messages
+            .map(msg => {
+                const matchingAccount = addedAccounts.find(acc =>
+                    acc.parsingRule?.some(rule => {
+                        try {
+                            const regex = convertParsingRuleToRegex(rule);
+                            return regex.test(msg.body);
+                        } catch {
+                            return false;
+                        }
+                    })
+                );
+                if (!matchingAccount) return null;
+    
+                return {
+                    ...msg,
+                    id: null,
+                    source: 'sms',
+                    bankName: matchingAccount.bankName,
+                    date: new Date(parseInt(msg.date))
+                };
+            })
+            .filter(Boolean);
+    
+        const dbTransactionsForAccounts = dbTransactions.filter(txn =>
+            addedAccounts.some(acc => acc.bankName === txn.bankName)
+           
+        );
+        console.log(dbTransactions)
+    
+        const allCombined = [...smsTransactions, ...dbTransactions];
+        
+        onCombinedTransactions(allCombined);
+    };
+    
 
     // Fetch data when component mounts or refreshTrigger changes
     useEffect(() => {
@@ -144,6 +190,7 @@ const TransactionList = ({ selectedBankName, onBalanceUpdate, onBankNamesUpdate,
         const filteredDb = dbTransactions.filter(txn => txn.bankName === bankName);
         const combined = [...filteredSms, ...filteredDb];
         setFilteredTransactions(combined);
+       
     };
 
     const convertParsingRuleToRegex = (parsingRule) => {

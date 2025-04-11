@@ -3,5 +3,6 @@ export const enum Paths {
   AddTransactionAccount = 'AddTransactionAccount',
   FinanceScreen = 'FinanceScreen',
   BudgetScreen = 'BudgetScreen',
-  TransactionForm ='TransactionForm'
+  TransactionForm ='TransactionForm' , 
+  ChartScreen ='ChartScreen'
 }
